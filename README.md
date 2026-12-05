@@ -145,21 +145,25 @@ DATASET=$CITY_TRAFFIC_M_SPEED
 ### Train models
 **Note!** The SVR-GNN model proposed in our work is implemented in our code via `--model_class=SingleInputGNN` and `--neighborhood_aggregation=MeanAggr`.
 
-Here is the example of launching main experiment:
+Here is the example of launching an experiment with parameters from the paper:
 
 ```{bash}
 python run_single_experiment.py \
-    --name test_run
+    --name test_run \
+    --config configs/paper.json \
+    --preset SVR-GNN \
     --dataset $DATASET \
-    --metric MAE \
-    --prediction_horizon 12 \
-    --direct_lookback_num_steps 48 \
-    --add_nan_indicators_to_targets_for_features \
-    --model_class SingleInputGNN \
-    --neighborhood_aggregation MeanAggr \
     --device cuda:0
 
 ```
+
+The available presets are `Linear`, `DCRNN`, `GRUGCN`, `STGCN`, `GWN`, and `SVR-GNN`.
+Their parameters are provided in [configs/paper.json](configs/paper.json) for both cities and target variables.
+Linear uses fixed parameters without hyperparameter search. STGCN on city-traffic-L is reported as OOM in the paper and has no selected configuration.
+
+Each preset uses a 12-hour budget per run, including training, validation and checkpoint saving; data preprocessing and final test evaluation are outside this budget.
+The model is selected by validation MAE, and the best checkpoint is evaluated on the test set. Use `--num_runs 3` for three independent runs.
+Explicit command line arguments override the configuration. Results and best checkpoints are saved under `experiments`.
 
 To get full list of parameters, run:
 ```{bash}
@@ -186,17 +190,24 @@ To get full list of parameters for naive baselines, run:
 python naive_forecast.py -h
 ```
 
-### Reproduce experiments
-To reproduce experiments from the paper, you can run two commands:
+### Hyperparameter search
+To select the learning rate and hidden dimension for a model, run:
 
-- Reproduce main models:
-  
 ```{bash}
-bash reproduce_experiments_models.sh
+python tune_hyperparameters.py \
+    --config configs/paper.json \
+    --preset SVR-GNN \
+    --dataset $DATASET \
+    --device cuda:0
 ```
 
-- Reproduce naive baseline methods:
+The search uses learning rates `{0.0003, 0.001, 0.003, 0.01}` and hidden dimensions `{64, 128, 256}`, with a 12-hour budget per configuration and one fixed seed.
+Selection uses validation MAE only; the test set is not evaluated during search. Linear is not included in the search.
+All trial results and the selected `best_config.json` are saved under `experiments`. To train with the selected parameters, run:
 
 ```{bash}
-bash reproduce_experiments_naive_baselines.sh
+python run_single_experiment.py \
+    --name tuned_run \
+    --config experiments/$DATASET/search_SVR-GNN/best_config.json \
+    --device cuda:0
 ```

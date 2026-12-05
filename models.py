@@ -67,11 +67,23 @@ class SequenceInputModel(nn.Module, ABC, metaclass=ModelRegistry):
 
 class LinearModel(SingleInputModel):
     """A simple graph-agnostic linear model."""
-    def __init__(self, features_dim, output_dim, **kwargs):
+    def __init__(self, features_dim, output_dim, use_learnable_node_embeddings=False,
+                 num_nodes=None, learnable_node_embeddings_dim=128,
+                 initialize_learnable_node_embeddings_with_deepwalk=False,
+                 deepwalk_node_embeddings=None, **kwargs):
         super().__init__()
+        self.node_embeddings = None
+        if use_learnable_node_embeddings:
+            self.node_embeddings = nn.Embedding(
+                num_nodes, learnable_node_embeddings_dim,
+                _weight=deepwalk_node_embeddings if initialize_learnable_node_embeddings_with_deepwalk else None)
+            features_dim += learnable_node_embeddings_dim
         self.linear = nn.Linear(in_features=features_dim, out_features=output_dim)
 
     def forward(self, graph, x):
+        if self.node_embeddings is not None:
+            repeats = x.shape[0] // self.node_embeddings.num_embeddings
+            x = torch.cat([x, self.node_embeddings.weight.repeat(repeats, 1)], dim=-1)
         return self.linear(x).squeeze(1)
 
 
