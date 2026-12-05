@@ -23,6 +23,7 @@
     "dropout": 0,
     "weight_decay": 0,
     "train_batch_size": 1,
+    "num_accumulation_steps": 30,
     "eval_batch_size": 1,
     "eval_every": 30000,
     "eval_max_num_predictions_per_step": 10000000,
@@ -47,6 +48,7 @@
         "model_class": "LinearModel",
         "lr": 0.0003,
         "train_batch_size": 30,
+        "num_accumulation_steps": 1,
         "eval_batch_size": 10
       }
     },
@@ -86,8 +88,8 @@
       "source": "Selected hyperparameter configurations in the paper.",
       "parameters": {"model_class": "SingleInputGNN", "neighborhood_aggregation": "MeanAggr"},
       "selected": {
-        "m": {"lr": 0.001, "hidden_dim": 256, "train_batch_size": 30, "eval_batch_size": 10},
-        "l": {"lr": 0.001, "hidden_dim": 256, "train_batch_size": 10, "eval_batch_size": 10}
+        "m": {"lr": 0.001, "hidden_dim": 256, "train_batch_size": 30, "num_accumulation_steps": 1, "eval_batch_size": 10},
+        "l": {"lr": 0.001, "hidden_dim": 256, "train_batch_size": 10, "num_accumulation_steps": 3, "eval_batch_size": 10}
       }
     }
   }

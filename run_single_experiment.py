@@ -522,13 +522,8 @@ def train(model, dataset, loss_fn, metric, logger: Logger, num_epochs, num_accum
             batch_index += 1
             epoch_ended = batch_index == len(train_loader)
             last_step = num_steps is not None and step == num_steps
-            expired = deadline is not None and perf_counter() >= deadline
-            update = accumulated == num_accumulation_steps or epoch_ended or last_step or expired
+            update = accumulated == num_accumulation_steps
             if update:
-                if accumulated < num_accumulation_steps:
-                    for parameter in model.parameters():
-                        if parameter.grad is not None:
-                            parameter.grad.mul_(num_accumulation_steps / accumulated)
                 optimizer_step(optimizer, scaler)
                 accumulated = 0
                 state_handler.optimizer_steps_done += 1
@@ -587,6 +582,9 @@ def train(model, dataset, loss_fn, metric, logger: Logger, num_epochs, num_accum
         metrics[f'test {metric}'] = test
     logger.update_metrics(metrics, checkpoint['step'], checkpoint['epoch'])
     result = {'status': 'completed', 'seed': seed, 'metric': metric,
+              'train_batch_size': dataset.train_batch_size,
+              'num_accumulation_steps': num_accumulation_steps,
+              'effective_batch_size': dataset.train_batch_size * num_accumulation_steps,
               'validation_metric': checkpoint['validation_metric'], 'test_metric': test,
               'best_step': checkpoint['step'], 'best_epoch': checkpoint['epoch'],
               'best_checkpoint_elapsed_seconds': checkpoint['elapsed_seconds'],
