@@ -42,10 +42,14 @@ class Dataset:
                  numerical_features_transform='none', numerical_features_nan_imputation_strategy='most_frequent',
                  train_batch_size=1, eval_batch_size=None, eval_max_num_predictions_per_step=1_000_000_000,
                  device='cpu', nirvana=False, spatiotemporal_features_local_processed_memmap_name: str | None = None,
-                 disable_features_checkpointing: bool = True, use_edge_index=False, use_spatiotemporal_history=False):
+                 disable_features_checkpointing: bool = True, use_edge_index=False, use_spatiotemporal_history=False,
+                 sequence_time_order='oldest-first'):
 
         DATA_ROOT = 'data'
         self.use_spatiotemporal_history = use_spatiotemporal_history
+        if sequence_time_order not in ('oldest-first', 'newest-first'):
+            raise ValueError('Unknown sequence time order: ' + sequence_time_order)
+        self.sequence_time_order = sequence_time_order
         # torch.set_default_device(device)
 
         # NOTE this code can crash if the dataset doesn't have specified format
@@ -342,6 +346,9 @@ class Dataset:
             past_timestamp_shifts_for_features.sort()
             # A copy is made after reversing the array because otherwise the stride in the array will be negative,
             # and because of this it will not be possible to load it into a torch tensor using torch.from_numpy.
+            past_timestamp_shifts_for_features = past_timestamp_shifts_for_features[::-1].copy()
+
+        if provide_sequnce_inputs and sequence_time_order == 'oldest-first':
             past_timestamp_shifts_for_features = past_timestamp_shifts_for_features[::-1].copy()
 
         # PREPARE INDEX SHIFTS FROM THE CURRENT TIMESTAMP TO FUTURE TARGETS THAT WILL BE PREDICTED

@@ -9,6 +9,7 @@
     "targets_for_features_nan_imputation_strategy": "prev",
     "add_nan_indicators_to_targets_for_features": true,
     "use_spatiotemporal_history": true,
+    "sequence_time_order": "oldest-first",
     "use_learnable_node_embeddings": true,
     "learnable_node_embeddings_dim": 128,
     "numerical_features_transform": "standard-scaler",

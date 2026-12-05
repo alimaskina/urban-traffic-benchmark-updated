@@ -123,19 +123,52 @@ class TrainingTests(unittest.TestCase):
 
     def test_chunked_metrics_do_not_require_multiprocessing_temporary_files(self):
         import torch
+        import numpy as np
         from types import SimpleNamespace
         from run_single_experiment import compute_metric
+        from data_transforms import StandardScaler
+        scaler = StandardScaler()
+        scaler.fit(np.array([[8.], [12.]], dtype=np.float32))
+        scaler.torch().to('cpu')
         dataset = SimpleNamespace(device='cpu', eval_max_num_timestamps_per_step=2,
-                                  transform_preds_for_metrics=lambda values: values)
+                                  transform_preds_for_metrics=scaler.inverse_transform)
         targets = torch.tensor([[0., 2.], [3., 4.], [5., 6.], [7., 8.]])
         preds = targets + torch.tensor([[2., 1.], [1., 2.], [3., 1.], [4., 1.]])
         missing = torch.tensor([[False, False], [False, True], [False, False], [False, False]])
-        with mock.patch('torch.utils.data.dataloader._MultiProcessingDataLoaderIter',
-                        side_effect=OSError('No space left on temporary device')):
-            measured, _, _ = compute_metric(preds, targets, missing, dataset,
-                                             torch.nn.functional.l1_loss, 'MAE')
-        expected = (preds - targets).abs()[~missing].mean().item()
-        self.assertAlmostEqual(measured, expected, places=6)
+        original = preds.clone()
+        expected_preds = preds * 2 + 10
+        for metric, loss in [('MAE', torch.nn.functional.l1_loss), ('RMSE', torch.nn.functional.mse_loss)]:
+            for limit in (2, 4, 10):
+                dataset.eval_max_num_timestamps_per_step = limit
+                with mock.patch('torch.utils.data.dataloader._MultiProcessingDataLoaderIter',
+                                side_effect=OSError('No space left on temporary device')):
+                    measured, transformed, _ = compute_metric(preds, targets, missing, dataset, loss, metric)
+                expected = loss(expected_preds, targets, reduction='none')[~missing].mean()
+                if metric == 'RMSE':
+                    expected = expected.sqrt()
+                self.assertAlmostEqual(measured, expected.item(), places=6)
+                self.assertTrue(torch.equal(transformed, expected_preds))
+                self.assertTrue(torch.equal(preds, original))
+
+    def test_sequential_windows_are_chronological(self):
+        import torch
+        from dataset import Dataset
+        from utils import DummyHandler
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            data = root / 'city_traffic_m_speed.npz'
+            make_data(data)
+            for order in ('oldest-first', 'newest-first'):
+                dataset = Dataset(str(data), DummyHandler(root / 'state.pt', root, 1),
+                                  train_batch_size=1, use_spatiotemporal_history=True,
+                                  provide_sequnce_inputs=True, sequence_time_order=order)
+                times = torch.arange(53, 101) if order == 'oldest-first' else torch.arange(100, 52, -1)
+                self.assertTrue(torch.equal(100 + dataset.past_timestamp_shifts_for_features, times))
+                expected = dataset.targets[times].T
+                single = dataset.get_timestamp_features(100)
+                batched = dataset.get_timestamps_batch_features(torch.tensor([100, 101]))
+                self.assertTrue(torch.equal(single[:, :, 0], expected))
+                self.assertTrue(torch.equal(batched[:dataset.num_nodes], single))
 
     def test_completed_nirvana_run_does_not_initialize_the_next_seed(self):
         import torch

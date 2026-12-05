@@ -252,6 +252,8 @@ def get_args(add_name: bool = True, argv=None):
     parser.add_argument('--seed', type=int, default=1, help='First seed; incremented for each run.')
     parser.add_argument('--use_spatiotemporal_history', default=False, action='store_true',
                         help='Use the lookback history of dynamic node features, with missingness indicators.')
+    parser.add_argument('--sequence_time_order', choices=['oldest-first', 'newest-first'], default='oldest-first',
+                        help='Timestamp order for sequential models; newest-first preserves the upstream order.')
     parser.add_argument('--train_batch_size', type=int, default=10,
                         help='Effective batch size for each optimization step equals '
                              'train_batch_size * num_accumulation_steps.')
@@ -343,7 +345,7 @@ def compute_metric(preds, targets, targets_nan_mask, dataset, loss_fn, metric, a
     if len(preds) < dataset.eval_max_num_timestamps_per_step:
         # Loss can be computed on GPU in one step.
 
-        preds = preds.to(dataset.device)
+        preds = preds.to(dataset.device).clone()
         if apply_transform_to_preds:
             preds = dataset.transform_preds_for_metrics(preds)
 
@@ -358,22 +360,21 @@ def compute_metric(preds, targets, targets_nan_mask, dataset, loss_fn, metric, a
 
     else:
         # Computing loss on GPU will be done in multiple steps.
-        preds_transformed = dataset.transform_preds_for_metrics(preds.to(dataset.device)) if apply_transform_to_preds else preds.clone()
-        preds_targets_dataset = TensorDataset(preds, targets, targets_nan_mask)
-        preds_targets_loader = DataLoader(preds_targets_dataset, batch_size=dataset.eval_max_num_timestamps_per_step,
-                                          shuffle=False, drop_last=False, num_workers=0, pin_memory=True)
+        preds_transformed = torch.empty_like(preds, device='cpu')
 
         loss_sum = 0
         loss_count = 0
-        for cur_preds, cur_targets, cur_targets_nan_mask in preds_targets_loader:
+        for start in range(0, len(preds), dataset.eval_max_num_timestamps_per_step):
             if deadline is not None and perf_counter() >= deadline:
                 return None, None, None
-            cur_preds = cur_preds.to(dataset.device)
+            stop = min(start + dataset.eval_max_num_timestamps_per_step, len(preds))
+            cur_preds = preds[start:stop].to(dataset.device).clone()
             if apply_transform_to_preds:
                 cur_preds = dataset.transform_preds_for_metrics(cur_preds)
+            preds_transformed[start:stop] = cur_preds.detach().cpu()
 
-            cur_targets = cur_targets.to(dataset.device)
-            cur_targets_nan_mask = cur_targets_nan_mask.to(dataset.device)
+            cur_targets = targets[start:stop].to(dataset.device)
+            cur_targets_nan_mask = targets_nan_mask[start:stop].to(dataset.device)
 
             cur_loss = loss_fn(input=cur_preds, target=cur_targets, reduction='none')
             cur_loss[cur_targets_nan_mask] = 0
@@ -585,6 +586,7 @@ def train(model, dataset, loss_fn, metric, logger: Logger, num_epochs, num_accum
               'train_batch_size': dataset.train_batch_size,
               'num_accumulation_steps': num_accumulation_steps,
               'effective_batch_size': dataset.train_batch_size * num_accumulation_steps,
+              'sequence_time_order': dataset.sequence_time_order if dataset.provide_sequence_inputs else None,
               'validation_metric': checkpoint['validation_metric'], 'test_metric': test,
               'best_step': checkpoint['step'], 'best_epoch': checkpoint['epoch'],
               'best_checkpoint_elapsed_seconds': checkpoint['elapsed_seconds'],
@@ -663,6 +665,7 @@ def main():
         disable_features_checkpointing=args.disable_features_checkpointing,
         use_edge_index=use_edge_index,
         use_spatiotemporal_history=args.use_spatiotemporal_history,
+        sequence_time_order=args.sequence_time_order,
     )
 
     if args.metric == 'RMSE':

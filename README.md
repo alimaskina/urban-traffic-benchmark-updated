@@ -6,17 +6,14 @@
 
 
 # Installation
-To install all packages, you need to install `conda` package manager. Then, run the following commands: 
+The tested environment is Linux x86_64, Python 3.11.18, PyTorch 2.4.0 and DGL 2.4.0 with CUDA 12.4. To install it with `conda`, run:
 
 ```{bash}
 export DGLBACKEND=pytorch  # set default backed for DGL to torch
 
 # installation via mamba/conda
-conda create -n graph_ml python==3.11 -y && conda activate graph_ml && \
-pip install --no-cache-dir torch_geometric && \
-pip install --no-cache-dir torch_scatter torch_sparse torch_cluster torch_spline_conv -f https://data.pyg.org/whl/torch-2.4.0+cu121.html && \
-pip install --no-cache-dir dgl -f https://data.dgl.ai/wheels/torch-2.4/cu124/repo.html && \
-pip install -r requirements.txt
+conda create -n graph_ml python==3.11.18 -y && conda activate graph_ml && \
+python -m pip install -r requirements-lock.txt
 
 ```
 
@@ -161,6 +158,7 @@ The available presets are `Linear`, `DCRNN`, `GRUGCN`, `STGCN`, `GWN`, and `SVR-
 Their parameters are provided in [configs/paper.json](configs/paper.json) for both cities and target variables.
 Linear uses fixed parameters without hyperparameter search. STGCN on city-traffic-L is reported as OOM in the paper and has no selected configuration.
 All presets use an effective batch size of 30 (`train_batch_size * num_accumulation_steps`), with gradient accumulation for smaller minibatches.
+Sequential models receive timestamps from oldest to newest (`t-47, ..., t`). Use `--sequence_time_order newest-first` for the upstream order; the paper does not specify which order produced its published results. The order of flattened features for SVR-GNN and Linear is unchanged.
 
 Each preset uses a 12-hour budget per run, including training, validation and checkpoint saving; data preprocessing and final test evaluation are outside this budget.
 The model is selected by validation MAE, and the best checkpoint is evaluated on the test set. Use `--num_runs 3` for three independent runs.
