@@ -9,7 +9,7 @@
     "targets_for_features_nan_imputation_strategy": "prev",
     "add_nan_indicators_to_targets_for_features": true,
     "use_spatiotemporal_history": true,
-    "sequence_time_order": "oldest-first",
+    "sequence_time_order": "newest-first",
     "use_learnable_node_embeddings": true,
     "learnable_node_embeddings_dim": 128,
     "numerical_features_transform": "standard-scaler",
@@ -47,6 +47,7 @@
       "tune": false,
       "parameters": {
         "model_class": "LinearModel",
+        "use_learnable_node_embeddings": false,
         "lr": 0.0003,
         "train_batch_size": 30,
         "num_accumulation_steps": 1,

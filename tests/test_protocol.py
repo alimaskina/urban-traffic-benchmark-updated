@@ -49,6 +49,8 @@ class ConfigurationTests(unittest.TestCase):
         self.assertTrue(args.use_learnable_node_embeddings and args.use_spatiotemporal_history)
         fixed = tuning.load_config(ROOT / 'configs/paper.json', 'Linear', 'city_traffic_m_volume')
         self.assertEqual(fixed['lr'], 0.0003)
+        self.assertFalse(fixed['use_learnable_node_embeddings'])
+        self.assertEqual(args.sequence_time_order, 'newest-first')
         with self.assertRaises(ValueError):
             tuning.load_config(ROOT / 'configs/paper.json', 'STGCN', 'city_traffic_l_volume')
 
@@ -150,7 +152,7 @@ class TrainingTests(unittest.TestCase):
                 self.assertTrue(torch.equal(transformed, expected_preds))
                 self.assertTrue(torch.equal(preds, original))
 
-    def test_sequential_windows_are_chronological(self):
+    def test_sequential_windows_keep_upstream_order_by_default(self):
         import torch
         from dataset import Dataset
         from utils import DummyHandler
@@ -158,6 +160,11 @@ class TrainingTests(unittest.TestCase):
             root = Path(temporary)
             data = root / 'city_traffic_m_speed.npz'
             make_data(data)
+            default = Dataset(str(data), DummyHandler(root / 'state.pt', root, 1),
+                              train_batch_size=1, use_spatiotemporal_history=True,
+                              provide_sequnce_inputs=True)
+            self.assertEqual(default.sequence_time_order, 'newest-first')
+            self.assertTrue(torch.equal(default.past_timestamp_shifts_for_features, -torch.arange(48)))
             for order in ('oldest-first', 'newest-first'):
                 dataset = Dataset(str(data), DummyHandler(root / 'state.pt', root, 1),
                                   train_batch_size=1, use_spatiotemporal_history=True,

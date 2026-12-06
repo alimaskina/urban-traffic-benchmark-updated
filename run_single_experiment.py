@@ -120,7 +120,7 @@ def get_args(add_name: bool = True, argv=None):
     # Add additional node features.
     parser.add_argument('--use_deepwalk_node_embeddings', default=False, action='store_true')
     parser.add_argument('--use_learnable_node_embeddings', default=False, action='store_true',
-                        help='Add trainable node embeddings to input features.')
+                        help='Add trainable node embeddings to deep models; ignored by LinearModel.')
     parser.add_argument('--learnable_node_embeddings_dim', type=int, default=128,
                         help='Only used if use_learnable_node_embeddings is True.')
     parser.add_argument('--initialize_learnable_node_embeddings_with_deepwalk', default=False, action='store_true',
@@ -252,7 +252,7 @@ def get_args(add_name: bool = True, argv=None):
     parser.add_argument('--seed', type=int, default=1, help='First seed; incremented for each run.')
     parser.add_argument('--use_spatiotemporal_history', default=False, action='store_true',
                         help='Use the lookback history of dynamic node features, with missingness indicators.')
-    parser.add_argument('--sequence_time_order', choices=['oldest-first', 'newest-first'], default='oldest-first',
+    parser.add_argument('--sequence_time_order', choices=['oldest-first', 'newest-first'], default='newest-first',
                         help='Timestamp order for sequential models; newest-first preserves the upstream order.')
     parser.add_argument('--train_batch_size', type=int, default=10,
                         help='Effective batch size for each optimization step equals '

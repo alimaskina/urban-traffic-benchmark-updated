@@ -156,9 +156,9 @@ python run_single_experiment.py \
 
 The available presets are `Linear`, `DCRNN`, `GRUGCN`, `STGCN`, `GWN`, and `SVR-GNN`.
 Their parameters are provided in [configs/paper.json](configs/paper.json) for both cities and target variables.
-Linear uses fixed parameters without hyperparameter search. STGCN on city-traffic-L is reported as OOM in the paper and has no selected configuration.
+Linear uses fixed parameters without hyperparameter search or learnable node embeddings. STGCN on city-traffic-L is reported as OOM in the paper and has no selected configuration.
 All presets use an effective batch size of 30 (`train_batch_size * num_accumulation_steps`), with gradient accumulation for smaller minibatches.
-Sequential models receive timestamps from oldest to newest (`t-47, ..., t`). Use `--sequence_time_order newest-first` for the upstream order; the paper does not specify which order produced its published results. The order of flattened features for SVR-GNN and Linear is unchanged.
+Sequential models keep the upstream timestamp order (`t, t-1, ..., t-47`). Use `--sequence_time_order oldest-first` to explicitly request chronological windows. The order of flattened features for SVR-GNN and Linear is unchanged.
 
 Each preset uses a 12-hour budget per run, including training, validation and checkpoint saving; data preprocessing and final test evaluation are outside this budget.
 The model is selected by validation MAE, and the best checkpoint is evaluated on the test set. Use `--num_runs 3` for three independent runs.

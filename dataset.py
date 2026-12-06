@@ -43,7 +43,7 @@ class Dataset:
                  train_batch_size=1, eval_batch_size=None, eval_max_num_predictions_per_step=1_000_000_000,
                  device='cpu', nirvana=False, spatiotemporal_features_local_processed_memmap_name: str | None = None,
                  disable_features_checkpointing: bool = True, use_edge_index=False, use_spatiotemporal_history=False,
-                 sequence_time_order='oldest-first'):
+                 sequence_time_order='newest-first'):
 
         DATA_ROOT = 'data'
         self.use_spatiotemporal_history = use_spatiotemporal_history
